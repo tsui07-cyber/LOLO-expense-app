@@ -429,8 +429,18 @@
       margin-top: 4px;
     }
 
-    .cat-row { padding: 9px 0; border-bottom: 1px solid var(--border); }
-    .cat-row:last-child { border-bottom: none; }
+    /* Clickable Category Breakdown Row */
+    .cat-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--border);
+      border-radius: 8px;
+      transition: background 0.12s;
+    }
+    .cat-btn:last-child { border-bottom: none; }
+    .cat-btn:active { background: var(--surface2); }
     .cat-row-top {
       display: flex;
       align-items: center;
@@ -570,6 +580,9 @@
       padding: 12px 0 0;
     }
     .modal-backdrop.open { display: flex; }
+    .modal-backdrop.detail-layer {
+      z-index: 110;
+    }
     .modal-backdrop.confirm-layer {
       z-index: 120;
       align-items: center;
@@ -884,7 +897,7 @@
       </div>
 
       <div class="card">
-        <div style="font-weight:700;font-size:14px;margin-bottom:6px;">分類統計</div>
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px;">分類統計（點按查看細項）</div>
         <div id="monCategoryList"></div>
       </div>
 
@@ -978,8 +991,22 @@
     </button>
   </nav>
 
+  <!-- MODAL 0: 分類細項清單彈窗（支援返回手勢逐層關閉並疊加編輯彈窗） -->
+  <div class="modal-backdrop" id="modal-category-items" data-modal="modal-category-items">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title" id="catDetailTitle">分類細項</h3>
+        <button class="modal-close" data-close-modal type="button" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="small" id="catDetailSummary" style="margin-bottom:10px;"></div>
+        <div class="tx-list" id="catDetailList"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 1: 新增 / 編輯支出 / 確認草稿 -->
-  <div class="modal-backdrop" id="modal-expense" data-modal="modal-expense">
+  <div class="modal-backdrop detail-layer" id="modal-expense" data-modal="modal-expense">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title" id="expModalTitle">新增支出</h3>
@@ -1077,7 +1104,7 @@
   </div>
 
   <!-- MODAL 2: 編輯恆常消費規則 -->
-  <div class="modal-backdrop" id="modal-recurring" data-modal="modal-recurring">
+  <div class="modal-backdrop detail-layer" id="modal-recurring" data-modal="modal-recurring">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title">編輯恆常消費</h3>
@@ -1244,6 +1271,7 @@
         recSelectedDay: null,
         monYm: currentYm,
         monSelectedDay: null,
+        activeCatModal: null,
         expModalMode: "add",
         expModalTargetId: null,
         recEditId: null,
@@ -1397,6 +1425,9 @@
       function hideModalDom(modalId) {
         const el = $(modalId);
         if (el) el.classList.remove("open");
+        if (modalId === "modal-category-items") {
+          state.activeCatModal = null;
+        }
       }
 
       function closeTopModal(fromPopState = false) {
@@ -1439,7 +1470,6 @@
         if (typeof cb === "function") await cb();
       });
 
-      // CORS-safe POST (text/plain avoids OPTIONS preflight on GAS)
       async function apiCall(action, payload = {}) {
         if (!state.gasUrl || !state.gasPin) {
           throw new Error("請先在「設定」填寫後端網址與密碼");
@@ -1525,6 +1555,9 @@
         renderRecurring();
         renderMonthly();
         renderSettings();
+        if (state.activeCatModal) {
+          renderCategoryDetailModal(state.activeCatModal);
+        }
       }
 
       function renderBadge() {
@@ -1803,12 +1836,12 @@
             const pct = total > 0 ? (info.amount / total) * 100 : 0;
             const color = CAT_COLORS[cat] || CAT_COLORS["其他"];
             return `
-              <div class="cat-row">
+              <button type="button" class="cat-btn" data-cat-name="${escapeHtml(cat)}">
                 <div class="cat-row-top">
                   <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                     <span class="cat-dot" style="background:${color}"></span>
                     <span style="font-weight:700;">${escapeHtml(cat)}</span>
-                    <span class="small">${info.count} 筆</span>
+                    <span class="small">${info.count} 筆 ›</span>
                   </div>
                   <div style="text-align:right;white-space:nowrap;">
                     <span style="font-weight:700;">${fmtHkd(info.amount)}</span>
@@ -1818,10 +1851,32 @@
                 <div class="cat-bar-bg">
                   <div class="cat-bar-fill" style="width:${Math.max(pct, 1).toFixed(1)}%;background:${color}"></div>
                 </div>
-              </div>
+              </button>
             `;
           }).join("");
         }
+      }
+
+      function renderCategoryDetailModal(catName) {
+        const items = state.expenses.filter(
+          (e) => (e.dateIso || "").startsWith(state.monYm) && (e.category || "其他") === catName
+        );
+        const catTotal = items.reduce((s, e) => s + Number(e.hkdAmount || 0), 0);
+        $("catDetailTitle").textContent = `${ymLabel(state.monYm)} · ${catName}`;
+        $("catDetailSummary").textContent = `共 ${items.length} 筆 · 合計 ${fmtHkd(catTotal)}（點按項目可編輯或更改分類）`;
+
+        const listEl = $("catDetailList");
+        if (items.length === 0) {
+          listEl.innerHTML = `<div class="empty-state">此分類本月尚無記錄</div>`;
+        } else {
+          listEl.innerHTML = items.map(renderExpenseRowHtml).join("");
+        }
+      }
+
+      function openCategoryDetailModal(catName) {
+        state.activeCatModal = catName;
+        renderCategoryDetailModal(catName);
+        openModal("modal-category-items");
       }
 
       function renderSettings() {
@@ -2398,12 +2453,18 @@
         }
       });
 
-      ["homeRecentList", "recListContainer"].forEach((id) => {
+      ["homeRecentList", "recListContainer", "catDetailList"].forEach((id) => {
         $(id).addEventListener("click", (e) => {
           const row = e.target.closest("[data-exp-no]");
           if (!row) return;
           openEditExpenseModal(row.dataset.expNo);
         });
+      });
+
+      $("monCategoryList").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cat-name]");
+        if (!btn) return;
+        openCategoryDetailModal(btn.dataset.catName);
       });
 
       $("btnRecPrevMonth").addEventListener("click", () => {
