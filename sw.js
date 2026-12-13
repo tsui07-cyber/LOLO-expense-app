@@ -1,10 +1,8 @@
-const CACHE_NAME = 'expense-pwa-shell-v2';
+const CACHE_NAME = 'expense-pwa-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
