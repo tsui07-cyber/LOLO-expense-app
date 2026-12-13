@@ -429,7 +429,6 @@
       margin-top: 4px;
     }
 
-    /* Clickable Category Breakdown Row */
     .cat-btn {
       display: block;
       width: 100%;
@@ -580,9 +579,7 @@
       padding: 12px 0 0;
     }
     .modal-backdrop.open { display: flex; }
-    .modal-backdrop.detail-layer {
-      z-index: 110;
-    }
+    .modal-backdrop.detail-layer { z-index: 110; }
     .modal-backdrop.confirm-layer {
       z-index: 120;
       align-items: center;
@@ -991,7 +988,7 @@
     </button>
   </nav>
 
-  <!-- MODAL 0: 分類細項清單彈窗（支援返回手勢逐層關閉並疊加編輯彈窗） -->
+  <!-- MODAL 0: 分類細項清單彈窗 -->
   <div class="modal-backdrop" id="modal-category-items" data-modal="modal-category-items">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -1222,7 +1219,7 @@
         HKD: 1, CNY: 1.08, JPY: 0.052, KRW: 0.0056, USD: 7.8,
         EUR: 8.4, GBP: 9.9, TWD: 0.24, THB: 0.225, SGD: 5.8, AUD: 5.1
       };
-      const CATEGORIES = ["餐飲", "交通", "購物", "日用", "娛樂", "醫療", "繳費", "訂閱", "旅行", "其他"];
+      const CATEGORIES = ["餐飲", "交通", "購物", "日用", "娛樂", "醫療", "繳費", "訂閱", "追星", "周邊", "比比", "小廢物", "旅行", "其他"];
       const CAT_COLORS = {
         "餐飲": "#E11D48",
         "交通": "#0284C7",
@@ -1232,6 +1229,10 @@
         "醫療": "#DC2626",
         "繳費": "#4F46E5",
         "訂閱": "#0D9488",
+        "追星": "#DB2777",
+        "周邊": "#7C3AED",
+        "比比": "#EA580C",
+        "小廢物": "#8B5CF6",
         "旅行": "#16A34A",
         "其他": "#64748B"
       };
@@ -1410,7 +1411,6 @@
         });
       }
 
-      // Modal Stack with Back Button / Gesture Support
       const modalStack = [];
 
       function openModal(modalId) {
